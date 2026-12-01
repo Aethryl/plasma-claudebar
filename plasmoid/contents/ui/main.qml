@@ -1619,8 +1619,9 @@ PlasmoidItem {
         readonly property color accent: root.pctColor(pct)
         readonly property bool limited: !!win && win.pct >= 100
         readonly property bool hits: !!win && !limited && win.hits_in !== undefined && win.hits_in !== null && root.etaReady(key, win)
-        readonly property bool rising: !!win && !limited && win.rate > 0
-        readonly property real hitT: limited ? Math.min(end, win.limited_at || nowT) : hits ? Math.min(end, nowT + win.hits_in) : end
+        readonly property var forecast: win && win.projection ? win.projection : []
+        readonly property bool rising: !!win && !limited && (forecast.length > 0 || win.rate > 0)
+        readonly property real hitT: limited ? Math.min(end, win.limited_at || nowT) : hits ? Math.min(end, forecast.length ? forecast[forecast.length - 1][0] : nowT + win.hits_in) : end
         readonly property real endPct: hits ? 100 : win && win.projected !== undefined ? win.projected : 0
         readonly property color proj: hits ? root.etaColor(key, win.hits_in) : root.dim
         readonly property color hatch: limited || hits && root.etaCritical(key, win.hits_in) ? root.critical : root.warning
@@ -1771,7 +1772,11 @@ PlasmoidItem {
                 fillColor: "transparent"
                 startX: chart.px(chart.nowT)
                 startY: chart.py(chart.pct)
-                PathLine { x: chart.px(chart.hitT); y: chart.py(chart.endPct) }
+                PathPolyline {
+                    path: chart.forecast.length
+                        ? chart.forecast.map(point => Qt.point(chart.px(point[0]), chart.py(point[1])))
+                        : [Qt.point(chart.px(chart.nowT), chart.py(chart.pct)), Qt.point(chart.px(chart.hitT), chart.py(chart.endPct))]
+                }
             }
         }
 
@@ -1850,7 +1855,7 @@ PlasmoidItem {
         readonly property bool hits: paced && !limited && win.hits_in !== null && root.etaReady(key, win)
         readonly property color eta: limited ? root.critical : hits ? root.etaColor(key, win.hits_in) : root.dim
         readonly property string unit: key === "seven_day" ? "%/day" : "%/h"
-        readonly property string rateText: !paced ? "" : win.rate >= 1 ? "+" + Math.round(win.rate) + unit : "idle"
+        readonly property string rateText: !paced ? "" : win.projection ? "+" + win.observed_today + "% observed today" : win.rate >= 1 ? "+" + Math.round(win.rate) + unit : "idle"
         readonly property string paceText: {
             if (!paced)
                 return ""
@@ -1859,8 +1864,13 @@ PlasmoidItem {
                 return "<font color='" + root.critical + "'><b>Limited</b></font><font color='" + dim + "'> · back at " + root.moment(key, win.resets_at) + " (in " + root.span(key, win.resets_at - root.now) + ")</font>"
             if (!root.etaReady(key, win))
                 return "<font color='" + dim + "'>" + rateText + "</font>"
-            if (hits)
-                return "<font color='" + dim + "'>" + rateText + " · </font><font color='" + eta + "'><b>100% " + (key === "seven_day" ? "" : "at ") + root.moment(key, root.now + win.hits_in) + " (in " + root.span(key, win.hits_in) + ")</b></font>"
+            if (hits) {
+                const at = win.projection ? win.projection[win.projection.length - 1][0] : root.now + win.hits_in
+                const remaining = win.projection ? at - root.now : win.hits_in
+                return "<font color='" + dim + "'>" + rateText + " · </font><font color='" + eta + "'><b>100% at " + root.moment(key, at) + " (in " + root.span(key, remaining) + ")</b></font>"
+            }
+            if (win.projection)
+                return "<font color='" + dim + "'>" + rateText + " · ~" + win.projected + "% at reset " + root.moment(key, win.resets_at) + "</font>"
             return "<font color='" + dim + "'>" + rateText + " · on pace for " + Math.round(win.projected) + "% at reset " + root.moment(key, win.resets_at) + "</font>"
         }
         readonly property var burners: {

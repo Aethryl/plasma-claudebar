@@ -13,6 +13,7 @@ import time
 from datetime import datetime, timedelta
 
 import bots
+from weekly_projection import HISTORY_WEEKS, WEEK, weekly_projection
 
 LIMITS_CACHE = os.path.expanduser("~/.cache/claude-bar/limits.json")
 STALE_AFTER = 15 * 60
@@ -686,6 +687,18 @@ def pace(win, key, now):
         base = 0
     else:
         base = samples[0][1] if samples else pct
+    if key == "seven_day":
+        cutoff = now - HISTORY_WEEKS * WEEK
+        windows = [
+            [sample for sample in cycle if sample[0] >= cutoff]
+            for cycle in (stored.get("history") or [])
+        ]
+        previous = stored.get("samples") or []
+        if previous and not samples:
+            windows.append([sample for sample in previous if sample[0] >= cutoff])
+        forecast = weekly_projection([*windows, samples], now, resets_at, pct)
+        if forecast:
+            win.update(forecast)
     win.update(
         start=start,
         rate=round(rate, 2),

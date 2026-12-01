@@ -10,6 +10,8 @@ import sys
 import time
 from datetime import datetime
 
+from weekly_projection import HISTORY_WEEKS
+
 CACHE_DIR = os.path.expanduser("~/.cache/claude-bar")
 LIMITS_CACHE = os.path.join(CACHE_DIR, "limits.json")
 PACE_CACHE = os.path.join(CACHE_DIR, "pace.json")
@@ -110,6 +112,9 @@ def record_pace(pct, resets_at, path, min_gap):
         if order < 0:
             return
         if order > 0:
+            history = pace.get("history") or []
+            if path == PACE7_CACHE and pace.get("samples"):
+                history = (history + [pace["samples"]])[-HISTORY_WEEKS:]
             pace = {"resets_at": resets_at, "samples": []}
         samples = sorted(pace.get("samples") or [])
         if not samples or (now - samples[-1][0] >= min_gap and pct >= samples[-1][1]):
