@@ -1325,13 +1325,30 @@ PlasmoidItem {
             readonly property int bigGaps: chart.mondayGap ? chart.days.filter((d, i) => i > 0 && new Date(d.day + "T12:00:00").getDay() === 1).length : 0
             readonly property real extra: chart.colGap * 2
             readonly property real colW: count > 0 ? Math.max(1, Math.floor((width - (count - 1) * chart.colGap - bigGaps * extra) * chart.dpr / count)) / chart.dpr : 0
+            readonly property var visibleDates: {
+                const dates = []
+                let right = Infinity
+                for (let i = columns.count - 1; i >= 0; --i) {
+                    const column = columns.itemAt(i)
+                    if (!column || !(column.isToday || column.monday))
+                        continue
+                    if (column.labelLeft + column.labelWidth <= right) {
+                        dates.push(i)
+                        right = column.labelLeft - Kirigami.Units.smallSpacing
+                    }
+                }
+                return dates
+            }
             Row {
                 id: plotRow
                 spacing: chart.colGap
                 Repeater {
+                    id: columns
                     model: chart.days
                     Item {
                         id: col
+                        readonly property real labelLeft: x + dayLabel.x
+                        readonly property real labelWidth: dayLabel.implicitWidth
                         readonly property var date: new Date(modelData.day + "T12:00:00")
                         readonly property real value: modelData[chart.valueKey] || 0
                         readonly property int lit: value > 0 ? Math.max(1, Math.round(value / chart.peak * chart.levels)) : 0
@@ -1359,7 +1376,7 @@ PlasmoidItem {
                             id: dayLabel
                             x: col.lead + (chart.labelMode === "letters" ? (plot.colW - implicitWidth) / 2 : (col.isToday ? plot.colW - implicitWidth : 0))
                             y: chart.plotHeight + chart.gap
-                            visible: chart.labelMode === "letters" || col.monday || col.isToday
+                            visible: chart.labelMode === "letters" || plot.visibleDates.includes(index)
                             text: chart.labelMode === "letters" ? col.date.toLocaleString(Qt.locale(), "ddd").slice(0, 1) : col.date.toLocaleString(Qt.locale(), "d MMM")
                             color: col.isToday ? Kirigami.Theme.highlightColor : root.dim
                             font.pointSize: Kirigami.Theme.smallFont.pointSize * 0.85
