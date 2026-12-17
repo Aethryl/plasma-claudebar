@@ -609,7 +609,9 @@ def pace(win, key, now):
     start = resets_at - length
     stored = read_json(os.path.expanduser(path)) or {}
     samples = (
-        stored.get("samples") or [] if stored.get("resets_at") == resets_at else []
+        stored.get("samples") or []
+        if abs((stored.get("resets_at") or 0) - resets_at) <= 60
+        else []
     )
     samples = [s for s in samples if start <= s[0] <= now]
     recent = [s for s in samples if now - s[0] <= span]
